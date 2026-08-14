@@ -1,0 +1,136 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Kalati.Api</name>
+    </assembly>
+    <members>
+        <member name="T:Kalati.Api.Controllers.AdminController">
+            <summary>
+            Administration des comptes et des référentiels. Réservée au rôle ADMIN,
+            c'est-à-dire à la Coordination Informatique.
+            </summary>
+        </member>
+        <member name="T:Kalati.Api.Controllers.AuditController">
+            <summary>
+            Journal d'audit. Réservé aux auditeurs habilités et aux administrateurs :
+            les empreintes suffisent à la traçabilité, mais leur consultation reste un
+            acte encadré.
+            </summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.AuditController.Verify(Kalati.Api.Contracts.VerifyChainRequest,System.Threading.CancellationToken)">
+            <summary>
+            Recalcule la chaîne d'empreintes sur l'intervalle demandé.
+            Une rupture désigne la première entrée dont le recalcul diverge.
+            </summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.AuditController.Export(System.Nullable{System.DateTime},System.Nullable{System.DateTime},System.Threading.CancellationToken)">
+            <summary>Export CSV pour transmission à un tiers auditeur.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.AuthController.Login(Kalati.Api.Contracts.LoginRequest,System.Threading.CancellationToken)">
+            <summary>Authentification par matricule et mot de passe.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.AuthController.Me(System.Threading.CancellationToken)">
+            <summary>Profil de l'agent connecté, rejoué au démarrage du frontend.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.AuthController.Logout(System.Threading.CancellationToken)">
+            <summary>Révoque le jeton courant par son identifiant jti.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.AuthController.AcceptTransparency(System.Threading.CancellationToken)">
+            <summary>Consigne l'acceptation du bandeau de transparence IA.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.AuthController.Preferences(Kalati.Api.Contracts.PreferencesRequest,System.Threading.CancellationToken)">
+            <summary>Préférences d'affichage : langue et périmètres par défaut.</summary>
+        </member>
+        <member name="T:Kalati.Api.Controllers.HealthController">
+            <summary>Santé des composants, consommée par le bandeau d'état du frontend.</summary>
+        </member>
+        <member name="F:Kalati.Api.Controllers.ChatController.Running">
+            <summary>
+            Générations en cours, par identifiant de message. Permet l'arrêt manuel
+            demandé depuis l'interface.
+            </summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.ChatController.Ask(Kalati.Api.Contracts.AskRequest,System.Threading.CancellationToken)">
+             <summary>
+             Pose une question et diffuse la réponse en Server-Sent Events.
+            
+             Le filtre RBAC est construit à partir des claims du jeton : les périmètres
+             transmis par le client ne peuvent que restreindre l'accès, jamais l'étendre.
+             Chaque interaction, y compris un refus ou une erreur, est consignée dans le
+             journal chaîné.
+             </summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.ChatController.Stop(Kalati.Api.Contracts.StopRequest)">
+            <summary>Interrompt une génération en cours.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.ChatController.Feedback(System.Guid,Kalati.Api.Contracts.FeedbackRequest,System.Threading.CancellationToken)">
+            <summary>Retour de l'agent sur une réponse, pour le suivi qualité.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.ConversationsController.List(System.String,System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>Historique de l'agent connecté, le plus récent d'abord.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.ConversationsController.Scopes(System.Threading.CancellationToken)">
+            <summary>Périmètres métier ouverts à l'agent, pour les filtres du composer.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.DocumentsController.List(System.String,System.String,System.String,System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Bibliothèque documentaire, filtrée sur les habilitations de l'agent.
+            Un administrateur voit tout le corpus, y compris les documents en cours
+            d'ingestion et ceux qui sont remplacés.
+            </summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.DocumentsController.Page(System.Guid,System.Int32,System.Threading.CancellationToken)">
+            <summary>Texte d'une page, servant la visionneuse et le panneau source.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.DocumentsController.File(System.Guid,System.Threading.CancellationToken)">
+            <summary>Fichier source. Le téléchargement suit les mêmes règles d'accès.</summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.DocumentsController.Visible">
+            <summary>
+            Corpus visible par l'appelant : deux conditions cumulatives (grade et
+            catégorie), plus le filtre sur le cycle de vie pour les non-administrateurs.
+            </summary>
+        </member>
+        <member name="T:Kalati.Api.Controllers.MetricsController">
+            <summary>
+            Indicateurs d'exploitation, calculés sur le journal d'audit et les messages.
+            Réservés aux auditeurs et administrateurs.
+            </summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.MetricsController.Metric(System.Double,System.Double)">
+            <summary>Variation relative par rapport à la période précédente.</summary>
+        </member>
+        <member name="T:Kalati.Api.Controllers.VoiceController">
+            <summary>
+            Interface vocale. La reconnaissance (Whisper large-v3) et la synthèse
+            (Coqui TTS) tournent sur l'infrastructure CAMRAIL : aucun flux audio ne
+            sort du réseau interne.
+            </summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.VoiceController.Speak(System.Guid,System.Threading.CancellationToken)">
+            <summary>
+            Lecture d'une réponse déjà générée et validée.
+            Une réponse refusée n'est pas synthétisée : la faire lire à voix haute
+            donnerait au refus l'apparence d'une réponse.
+            </summary>
+        </member>
+        <member name="T:Kalati.Api.Infrastructure.ICurrentAgent">
+             <summary>
+             Accès à l'agent appelant, reconstruit depuis les claims du jeton vérifié.
+            
+             Toute décision d'habilitation part d'ici, jamais du corps de la requête :
+             le client ne peut donc pas s'attribuer un grade ou un périmètre.
+             </summary>
+        </member>
+        <member name="T:Kalati.Api.Infrastructure.ApiExceptionHandler">
+            <summary>
+            Traduit toute exception non gérée en réponse d'erreur du contrat d'API.
+            Le détail technique reste dans les journaux serveur : le client ne reçoit
+            qu'un code, un message et l'identifiant de corrélation.
+            </summary>
+        </member>
+        <member name="T:Kalati.Api.Infrastructure.KalatiControllerBase">
+            <summary>Base des contrôleurs : réponses d'erreur homogènes.</summary>
+        </member>
+    </members>
+</doc>
