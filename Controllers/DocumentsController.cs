@@ -166,7 +166,7 @@ public class DocumentsController : KalatiControllerBase
             Department = department,
             GradeMin = gradeMin,
             SourceType = file.ContentType?.Contains("pdf", StringComparison.OrdinalIgnoreCase) == true
-                ? SourceType.native_pdf : SourceType.scan,
+                ? DocumentSourceType.native_pdf : DocumentSourceType.scan,
             Status = IngestionStatus.pending,
             StoragePath = storagePath,
             Steps = DefaultIngestionSteps(),
@@ -198,15 +198,15 @@ public class DocumentsController : KalatiControllerBase
         return NoContent();
     }
 
-    private static List<IngestionStep> DefaultIngestionSteps() =>
+    private static List<DocumentIngestionStep> DefaultIngestionSteps() =>
     [
-        new IngestionStep { Key = "extraction", Label = "Extraction PyMuPDF", Order = 0 },
-        new IngestionStep { Key = "ocr", Label = "PaddleOCR-VL 1.6", Order = 1 },
-        new IngestionStep { Key = "correction", Label = "Post-correction lexique CAMRAIL", Order = 2 },
-        new IngestionStep { Key = "tables", Label = "Extraction des tableaux (TATR)", Order = 3 },
-        new IngestionStep { Key = "chunking", Label = "Segmentation parent-child 128 / 512 tokens", Order = 4 },
-        new IngestionStep { Key = "embedding", Label = "Qwen3-Embedding-8B", Order = 5 },
-        new IngestionStep { Key = "indexing", Label = "Indexation Qdrant", Order = 6 },
+        new DocumentIngestionStep { Key = "extraction", Label = "Extraction PyMuPDF", Order = 0 },
+        new DocumentIngestionStep { Key = "ocr", Label = "PaddleOCR-VL 1.6", Order = 1 },
+        new DocumentIngestionStep { Key = "correction", Label = "Post-correction lexique CAMRAIL", Order = 2 },
+        new DocumentIngestionStep { Key = "tables", Label = "Extraction des tableaux (TATR)", Order = 3 },
+        new DocumentIngestionStep { Key = "chunking", Label = "Segmentation parent-child 128 / 512 tokens", Order = 4 },
+        new DocumentIngestionStep { Key = "embedding", Label = "Qwen3-Embedding-8B", Order = 5 },
+        new DocumentIngestionStep { Key = "indexing", Label = "Indexation Qdrant", Order = 6 },
     ];
 
     /// <summary>

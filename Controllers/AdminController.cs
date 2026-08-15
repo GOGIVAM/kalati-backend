@@ -247,7 +247,7 @@ public class AdminController : KalatiControllerBase
             return Validation("Code et libellé sont requis.");
         if (await _db.Categories.AnyAsync(c => c.Code == dto.Code, ct))
             return Fail(StatusCodes.Status409Conflict, "CATEGORY_EXISTS", "Cette catégorie existe déjà.");
-        _db.Categories.Add(new Category { Code = dto.Code.ToUpperInvariant(), Label = dto.Label, GradeMin = dto.GradeMin });
+        _db.Categories.Add(new DocumentCategory { Code = dto.Code.ToUpperInvariant(), Label = dto.Label, GradeMin = dto.GradeMin });
         await _db.SaveChangesAsync(ct);
         return Created($"/api/admin/categories", dto);
     }

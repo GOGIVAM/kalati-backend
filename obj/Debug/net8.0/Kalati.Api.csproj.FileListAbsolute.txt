@@ -127,3 +127,4 @@ C:\Users\User\Desktop\kalati-chat-backend\src\Kalati.Api\obj\Debug\net8.0\Kalati
 C:\Users\User\Desktop\kalati-chat-backend\src\Kalati.Api\obj\Debug\net8.0\Kalati.Api.pdb
 C:\Users\User\Desktop\kalati-chat-backend\src\Kalati.Api\obj\Debug\net8.0\Kalati.Api.genruntimeconfig.cache
 C:\Users\User\Desktop\kalati-chat-backend\src\Kalati.Api\obj\Debug\net8.0\ref\Kalati.Api.dll
+C:\Users\User\Desktop\kalati-chat-backend\src\Kalati.Api\obj\Debug\net8.0\Kalati.Api.sourcelink.json

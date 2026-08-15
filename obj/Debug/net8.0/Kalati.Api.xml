@@ -85,6 +85,16 @@
         <member name="M:Kalati.Api.Controllers.DocumentsController.File(System.Guid,System.Threading.CancellationToken)">
             <summary>Fichier source. Le téléchargement suit les mêmes règles d'accès.</summary>
         </member>
+        <member name="M:Kalati.Api.Controllers.DocumentsController.Upload(Microsoft.AspNetCore.Http.IFormFile,System.String,System.String,System.String,System.String,System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Dépôt d'un nouveau document : stockage du fichier source + création de
+            l'entrée en base avec statut "pending". L'ingestion réelle (OCR, chunking,
+            embedding) est déclenchée de manière asynchrone par le service Python.
+            </summary>
+        </member>
+        <member name="M:Kalati.Api.Controllers.DocumentsController.Delete(System.Guid,System.Threading.CancellationToken)">
+            <summary>Suppression d'un document et de ses chunks. Irréversible.</summary>
+        </member>
         <member name="M:Kalati.Api.Controllers.DocumentsController.Visible">
             <summary>
             Corpus visible par l'appelant : deux conditions cumulatives (grade et
