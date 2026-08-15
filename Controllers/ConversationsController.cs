@@ -23,7 +23,7 @@ public class ConversationsController : KalatiControllerBase
 
     /// <summary>Historique de l'agent connecté, le plus récent d'abord.</summary>
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] string? q, [FromQuery] int page = 1,
+    public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
         page = Math.Max(1, page);
@@ -34,9 +34,9 @@ public class ConversationsController : KalatiControllerBase
             .AsNoTracking()
             .Where(c => c.AgentId == _current.Id);
 
-        if (!string.IsNullOrWhiteSpace(q))
+        if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = q.Trim();
+            var term = search.Trim();
             query = query.Where(c => EF.Functions.ILike(c.Title, "%" + term + "%"));
         }
 
@@ -159,7 +159,7 @@ public class ConversationsController : KalatiControllerBase
     }
 
     /// <summary>Périmètres métier ouverts à l'agent, pour les filtres du composer.</summary>
-    [HttpGet("/api/scopes")]
+    [HttpGet("/api/admin/scopes")]
     public async Task<IActionResult> Scopes(CancellationToken ct)
     {
         var allowed = _current.Categories;

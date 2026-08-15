@@ -29,7 +29,8 @@ public class AdminController : KalatiControllerBase
     }
 
     [HttpGet("agents")]
-    public async Task<IActionResult> Agents([FromQuery] string? q, [FromQuery] int page = 1,
+    public async Task<IActionResult> Agents([FromQuery] string? search, [FromQuery] string? department,
+        [FromQuery] int? grade, [FromQuery] int page = 1,
         [FromQuery] int pageSize = 25, CancellationToken ct = default)
     {
         page = Math.Max(1, page);
@@ -37,12 +38,22 @@ public class AdminController : KalatiControllerBase
 
         var query = _db.Agents.AsNoTracking().AsQueryable();
 
-        if (!string.IsNullOrWhiteSpace(q))
+        if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = q.Trim();
+            var term = search.Trim();
             query = query.Where(a =>
                 EF.Functions.ILike(a.Matricule, "%" + term + "%") ||
                 EF.Functions.ILike(a.FullName, "%" + term + "%"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(department))
+        {
+            query = query.Where(a => a.Department == department);
+        }
+
+        if (grade.HasValue)
+        {
+            query = query.Where(a => a.Grade == grade.Value);
         }
 
         var total = await query.CountAsync(ct);
@@ -166,6 +177,17 @@ public class AdminController : KalatiControllerBase
         return Ok(Mapping.ToAdminDto(agent));
     }
 
+    [HttpPost("agents/{id:guid}/disable")]
+    public async Task<IActionResult> DisableAgent(Guid id, CancellationToken ct)
+    {
+        var agent = await _db.Agents.FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (agent is null) return NotFoundError("Agent introuvable.");
+        agent.Enabled = false;
+        await _db.SaveChangesAsync(ct);
+        _log.LogInformation("Compte {Matricule} désactivé.", agent.Matricule);
+        return NoContent();
+    }
+
     [HttpPost("agents/{id:guid}/reset-password")]
     public async Task<IActionResult> ResetPassword(Guid id, CancellationToken ct)
     {
@@ -181,23 +203,54 @@ public class AdminController : KalatiControllerBase
         return Ok(new { provisionalPassword = password });
     }
 
-    [HttpGet("/api/grades")]
-    [Authorize]
+    [HttpGet("grades")]
     public async Task<IActionResult> Grades(CancellationToken ct) =>
         Ok(await _db.Grades.AsNoTracking().OrderBy(g => g.Level)
             .Select(g => new GradeDto(g.Level, g.Label)).ToListAsync(ct));
 
-    [HttpGet("/api/departments")]
-    [Authorize]
+    [HttpPost("grades")]
+    public async Task<IActionResult> CreateGrade([FromBody] GradeDto dto, CancellationToken ct)
+    {
+        if (await _db.Grades.AnyAsync(g => g.Level == dto.Level, ct))
+            return Fail(StatusCodes.Status409Conflict, "GRADE_EXISTS", "Ce niveau existe déjà.");
+        _db.Grades.Add(new Grade { Level = dto.Level, Label = dto.Label });
+        await _db.SaveChangesAsync(ct);
+        return Created($"/api/admin/grades", dto);
+    }
+
+    [HttpGet("departments")]
     public async Task<IActionResult> Departments(CancellationToken ct) =>
         Ok(await _db.Departments.AsNoTracking().OrderBy(d => d.Label)
             .Select(d => new DepartmentDto(d.Code, d.Label)).ToListAsync(ct));
 
-    [HttpGet("/api/categories")]
-    [Authorize]
+    [HttpPost("departments")]
+    public async Task<IActionResult> CreateDepartment([FromBody] DepartmentDto dto, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Code) || string.IsNullOrWhiteSpace(dto.Label))
+            return Validation("Code et libellé sont requis.");
+        if (await _db.Departments.AnyAsync(d => d.Code == dto.Code, ct))
+            return Fail(StatusCodes.Status409Conflict, "DEPT_EXISTS", "Ce département existe déjà.");
+        _db.Departments.Add(new Department { Code = dto.Code.ToUpperInvariant(), Label = dto.Label });
+        await _db.SaveChangesAsync(ct);
+        return Created($"/api/admin/departments", dto);
+    }
+
+    [HttpGet("categories")]
     public async Task<IActionResult> Categories(CancellationToken ct) =>
         Ok(await _db.Categories.AsNoTracking().OrderBy(c => c.Label)
             .Select(c => new CategoryDto(c.Code, c.Label, c.GradeMin)).ToListAsync(ct));
+
+    [HttpPost("categories")]
+    public async Task<IActionResult> CreateCategory([FromBody] CategoryDto dto, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(dto.Code) || string.IsNullOrWhiteSpace(dto.Label))
+            return Validation("Code et libellé sont requis.");
+        if (await _db.Categories.AnyAsync(c => c.Code == dto.Code, ct))
+            return Fail(StatusCodes.Status409Conflict, "CATEGORY_EXISTS", "Cette catégorie existe déjà.");
+        _db.Categories.Add(new Category { Code = dto.Code.ToUpperInvariant(), Label = dto.Label, GradeMin = dto.GradeMin });
+        await _db.SaveChangesAsync(ct);
+        return Created($"/api/admin/categories", dto);
+    }
 
     private static string GenerateProvisional()
     {

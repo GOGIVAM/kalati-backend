@@ -27,9 +27,11 @@ public class AuditController : KalatiControllerBase
         _audit = audit;
     }
 
-    [HttpGet]
+    [HttpGet("entries")]
     public async Task<IActionResult> List([FromQuery] DateTime? from, [FromQuery] DateTime? to,
-        [FromQuery] string? outcome, [FromQuery] string? department, [FromQuery] int page = 1,
+        [FromQuery] string? outcome, [FromQuery] string? department,
+        [FromQuery] string? agentHash, [FromQuery] string? model,
+        [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50, CancellationToken ct = default)
     {
         page = Math.Max(1, page);
@@ -51,6 +53,16 @@ public class AuditController : KalatiControllerBase
             query = query.Where(e => e.Department == department);
         }
 
+        if (!string.IsNullOrWhiteSpace(agentHash))
+        {
+            query = query.Where(e => e.AgentHash == agentHash);
+        }
+
+        if (!string.IsNullOrWhiteSpace(model))
+        {
+            query = query.Where(e => EF.Functions.ILike(e.Model, "%" + model.Trim() + "%"));
+        }
+
         var total = await query.CountAsync(ct);
 
         var items = await query
@@ -60,6 +72,14 @@ public class AuditController : KalatiControllerBase
             .ToListAsync(ct);
 
         return Ok(new Paged<AuditEntryDto>(items.Select(Mapping.ToDto).ToList(), page, pageSize, total));
+    }
+
+    [HttpGet("entries/{id:long}")]
+    public async Task<IActionResult> GetEntry(long id, CancellationToken ct)
+    {
+        var entry = await _db.AuditEntries.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, ct);
+        if (entry is null) return NotFoundError("Entrée d'audit introuvable.");
+        return Ok(Mapping.ToDto(entry));
     }
 
     /// <summary>

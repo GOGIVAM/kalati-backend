@@ -4,7 +4,6 @@ using Kalati.Domain;
 using Kalati.Infrastructure.Persistence;
 using Kalati.Infrastructure.Rag;
 using Kalati.Infrastructure.Security;
-using Kalati.Infrastructure.Voice;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -123,7 +122,7 @@ public class AuthController : KalatiControllerBase
     }
 
     /// <summary>Consigne l'acceptation du bandeau de transparence IA.</summary>
-    [HttpPost("transparency")]
+    [HttpPost("transparency-ack")]
     [Authorize]
     public async Task<IActionResult> AcceptTransparency(CancellationToken ct)
     {
@@ -187,34 +186,32 @@ public class HealthController : KalatiControllerBase
 {
     private readonly KalatiDbContext _db;
     private readonly IRagClient _rag;
-    private readonly IVoiceClient _voice;
     private readonly ITokenRevocationStore _revocation;
-    private readonly VoiceOptions _voiceOptions;
 
-    public HealthController(KalatiDbContext db, IRagClient rag, IVoiceClient voice,
-        ITokenRevocationStore revocation, IOptions<VoiceOptions> voiceOptions)
+    public HealthController(KalatiDbContext db, IRagClient rag, ITokenRevocationStore revocation)
     {
         _db = db;
         _rag = rag;
-        _voice = voice;
         _revocation = revocation;
-        _voiceOptions = voiceOptions.Value;
     }
 
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> Get(CancellationToken ct)
     {
-        var components = new Dictionary<string, string>();
-
-        components["database"] = await CanConnectAsync(ct) ? "ok" : "down";
-        components["retrieval"] = await _rag.IsHealthyAsync(ct) ? "ok" : "down";
-        components["redis"] = _revocation.UsesRedis
-            ? (await _revocation.IsHealthyAsync(ct) ? "ok" : "down")
-            : "not_configured";
-        components["voice"] = !_voiceOptions.Enabled
-            ? "disabled"
-            : (await _voice.IsHealthyAsync(ct) ? "ok" : "down");
+        var components = new Dictionary<string, string>
+        {
+            // Le backend .NET est forcément "ok" s'il répond à la requête
+            ["dotnet"] = "ok",
+            // PostgreSQL
+            ["postgres"] = await CanConnectAsync(ct) ? "ok" : "down",
+            // Service Python FastAPI (contient Qdrant + Ollama en interne)
+            ["fastapi"] = await _rag.IsHealthyAsync(ct) ? "ok" : "down",
+            // Redis (révocation JWT)
+            ["redis"] = _revocation.UsesRedis
+                ? (await _revocation.IsHealthyAsync(ct) ? "ok" : "down")
+                : "not_configured",
+        };
 
         var status = components.Values.Any(v => v == "down") ? "degraded" : "ok";
         return Ok(new HealthDto(status, components));

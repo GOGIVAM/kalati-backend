@@ -2,6 +2,7 @@ using Kalati.Api.Contracts;
 using Kalati.Api.Infrastructure;
 using Kalati.Domain;
 using Kalati.Infrastructure.Persistence;
+using Kalati.Infrastructure.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,8 @@ namespace Kalati.Api.Controllers;
 [Authorize]
 public class DocumentsController : KalatiControllerBase
 {
+    private const long MaxUploadBytes = 50 * 1024 * 1024;
+
     private readonly KalatiDbContext _db;
     private readonly ICurrentAgent _current;
 
@@ -27,7 +30,7 @@ public class DocumentsController : KalatiControllerBase
     /// d'ingestion et ceux qui sont remplacés.
     /// </summary>
     [HttpGet]
-    public async Task<IActionResult> List([FromQuery] string? q, [FromQuery] string? category,
+    public async Task<IActionResult> List([FromQuery] string? search, [FromQuery] string? category,
         [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
@@ -36,9 +39,9 @@ public class DocumentsController : KalatiControllerBase
 
         var query = Visible();
 
-        if (!string.IsNullOrWhiteSpace(q))
+        if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = q.Trim();
+            var term = search.Trim();
             query = query.Where(d =>
                 EF.Functions.ILike(d.Title, "%" + term + "%") ||
                 EF.Functions.ILike(d.Reference, "%" + term + "%"));
@@ -120,6 +123,91 @@ public class DocumentsController : KalatiControllerBase
         var stream = System.IO.File.OpenRead(document.StoragePath);
         return File(stream, "application/pdf", Path.GetFileName(document.StoragePath));
     }
+
+    /// <summary>
+    /// Dépôt d'un nouveau document : stockage du fichier source + création de
+    /// l'entrée en base avec statut "pending". L'ingestion réelle (OCR, chunking,
+    /// embedding) est déclenchée de manière asynchrone par le service Python.
+    /// </summary>
+    [HttpPost]
+    [Authorize(Roles = KalatiRoles.Admin)]
+    [RequestSizeLimit(MaxUploadBytes)]
+    public async Task<IActionResult> Upload([FromForm] IFormFile file,
+        [FromForm] string title, [FromForm] string reference,
+        [FromForm] string category, [FromForm] string department,
+        [FromForm] int gradeMin, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0) return Validation("Fichier requis.");
+        if (file.Length > MaxUploadBytes) return Validation("Fichier trop volumineux (max 50 Mo).");
+
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(reference))
+            return Validation("Titre et référence sont requis.");
+
+        if (!await _db.Categories.AnyAsync(c => c.Code == category, ct))
+            return Validation("Catégorie inconnue.");
+
+        // Sauvegarde physique dans un dossier configurable
+        var uploadDir = Path.Combine("uploads", "documents");
+        Directory.CreateDirectory(uploadDir);
+        var filename = $"{Guid.NewGuid()}{Path.GetExtension(file.FileName)}";
+        var storagePath = Path.Combine(uploadDir, filename);
+
+        await using (var dest = System.IO.File.Create(storagePath))
+        {
+            await file.CopyToAsync(dest, ct);
+        }
+
+        var document = new DocumentEntity
+        {
+            DocId = $"doc_{Guid.NewGuid():N}"[..12],
+            Title = title.Trim(),
+            Reference = reference.Trim(),
+            Category = category,
+            Department = department,
+            GradeMin = gradeMin,
+            SourceType = file.ContentType?.Contains("pdf", StringComparison.OrdinalIgnoreCase) == true
+                ? SourceType.native_pdf : SourceType.scan,
+            Status = IngestionStatus.pending,
+            StoragePath = storagePath,
+            Steps = DefaultIngestionSteps(),
+        };
+
+        _db.Documents.Add(document);
+        await _db.SaveChangesAsync(ct);
+
+        return Accepted($"/api/documents/{document.Id}", Mapping.ToDto(document));
+    }
+
+    /// <summary>Suppression d'un document et de ses chunks. Irréversible.</summary>
+    [HttpDelete("{id:guid}")]
+    [Authorize(Roles = KalatiRoles.Admin)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        var document = await _db.Documents.FirstOrDefaultAsync(d => d.Id == id, ct);
+        if (document is null) return NotFoundError("Document introuvable.");
+
+        _db.Documents.Remove(document);
+        await _db.SaveChangesAsync(ct);
+
+        // Nettoyage du fichier source
+        if (!string.IsNullOrEmpty(document.StoragePath) && System.IO.File.Exists(document.StoragePath))
+        {
+            try { System.IO.File.Delete(document.StoragePath); } catch { /* best-effort */ }
+        }
+
+        return NoContent();
+    }
+
+    private static List<IngestionStep> DefaultIngestionSteps() =>
+    [
+        new IngestionStep { Key = "extraction", Label = "Extraction PyMuPDF", Order = 0 },
+        new IngestionStep { Key = "ocr", Label = "PaddleOCR-VL 1.6", Order = 1 },
+        new IngestionStep { Key = "correction", Label = "Post-correction lexique CAMRAIL", Order = 2 },
+        new IngestionStep { Key = "tables", Label = "Extraction des tableaux (TATR)", Order = 3 },
+        new IngestionStep { Key = "chunking", Label = "Segmentation parent-child 128 / 512 tokens", Order = 4 },
+        new IngestionStep { Key = "embedding", Label = "Qwen3-Embedding-8B", Order = 5 },
+        new IngestionStep { Key = "indexing", Label = "Indexation Qdrant", Order = 6 },
+    ];
 
     /// <summary>
     /// Corpus visible par l'appelant : deux conditions cumulatives (grade et
